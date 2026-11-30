@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- AWP_In_Variable Name='"Marcha"' -->
+<!-- AWP_In_Variable Name='"Paro"' -->
+<!-- AWP_In_Variable Name='"Termico"' -->
+<!-- Generada por tools/gen_awp.js desde config/signals.json: no la edites a mano. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="2">
+<title>Cinta · variables del PLC</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #0f172a; color: #e5e7eb; margin: 16px; }
+  table { border-collapse: collapse; } td, th { border: 1px solid #334155; padding: 6px 12px; text-align: left; }
+  .v { font-weight: bold; font-family: monospace; }
+</style>
+</head>
+<body>
+<h1>Cinta transportadora</h1>
+<p>Esta página la lee el servicio PLC-CINTA (SCADA y Orquestador). Cada valor está en un <code>&lt;span id="id-value"&gt;</code> que el PLC sustituye.</p>
+<table>
+<tr><th>Señal</th><th>Tipo</th><th>Variable</th><th>Valor</th></tr>
+<tr><td>Marcha</td><td>VAR</td><td>Marcha</td><td class="v"><span id="marcha-value">:="Marcha":</span></td></tr>
+<tr><td>Paro</td><td>VAR</td><td>Paro</td><td class="v"><span id="paro-value">:="Paro":</span></td></tr>
+<tr><td>Térmico</td><td>DI</td><td>Termico</td><td class="v"><span id="termico-value">:="Termico":</span></td></tr>
+<tr><td>Fotocélula inicio (S1)</td><td>DI</td><td>SensorInicio</td><td class="v"><span id="sensor_start-value">:="SensorInicio":</span></td></tr>
+<tr><td>Fotocélula final (S2)</td><td>DI</td><td>SensorFin</td><td class="v"><span id="sensor_end-value">:="SensorFin":</span></td></tr>
+<tr><td>Motor de la cinta</td><td>DO</td><td>Motor</td><td class="v"><span id="motor-value">:="Motor":</span></td></tr>
+<tr><td>Pieza lista</td><td>DO</td><td>PiezaLista</td><td class="v"><span id="pieza_lista-value">:="PiezaLista":</span></td></tr>
+<tr><td>Contador de piezas</td><td>VAR</td><td>Contador</td><td class="v"><span id="count-value">:="Contador":</span></td></tr>
+</table>
+<form method="post" style="display:inline"><input type="hidden" name='"Marcha"' value="1"><input type="submit" value="Marcha = 1"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"Marcha"' value="0"><input type="submit" value="Marcha = 0"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"Paro"' value="1"><input type="submit" value="Paro = 1"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"Paro"' value="0"><input type="submit" value="Paro = 0"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"Termico"' value="1"><input type="submit" value="Térmico = 1"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"Termico"' value="0"><input type="submit" value="Térmico = 0"></form>
+</body>
+</html>

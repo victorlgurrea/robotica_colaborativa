@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cinta · SCADA</title>
+  <meta name="theme-color" content="#06080c" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306080c'/%3E%3Crect x='4' y='15' width='24' height='6' rx='3' fill='none' stroke='%233ee6ff' stroke-width='2'/%3E%3Crect x='11' y='9' width='6' height='6' rx='1' fill='%233dffa0'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect x="3" y="17" width="26" height="7" rx="3.5" fill="none" stroke="currentColor" stroke-width="2"/><rect x="10" y="9" width="7" height="7" rx="1.5" fill="currentColor" opacity=".85"/></svg>
+      <div><h1>Cinta transportadora</h1><span class="mono dim">SIEMENS S7-1200 · SCADA</span></div>
+    </div>
+    <div class="chips mono">
+      <span class="chip" id="chipMode">—</span>
+      <span class="chip"><i class="led" id="ledConn"></i><b id="txtConn">conectando…</b></span>
+      <span class="chip" id="chipLast" title="Última orden recibida">sin órdenes</span>
+    </div>
+  </header>
+
+  <main class="wrap" id="scada">
+    <section class="panel line" aria-label="Línea de la cinta">
+      <div class="panel-bar mono"><span>LÍNEA · FOTOCÉLULA → UR3</span><span id="barState">—</span></div>
+      <svg id="belt" viewBox="0 0 800 250" role="img" aria-label="Cinta transportadora con fotocélulas">
+        <defs>
+          <linearGradient id="gBelt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16202e"/><stop offset="1" stop-color="#0c1118"/></linearGradient>
+          <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <!-- estructura -->
+        <rect x="30" y="150" width="740" height="46" rx="23" fill="url(#gBelt)" stroke="var(--line-2)" />
+        <g class="legs"><rect x="90" y="196" width="10" height="34"/><rect x="700" y="196" width="10" height="34"/><rect x="390" y="196" width="10" height="34"/></g>
+        <line class="tread" x1="52" y1="156" x2="748" y2="156"/>
+        <line class="tread" x1="52" y1="190" x2="748" y2="190"/>
+        <circle class="roller" cx="53" cy="173" r="16"/><circle class="roller" cx="747" cy="173" r="16"/>
+        <g id="rollerSpin"><path class="spoke" d="M53 160v26M40 173h26"/><path class="spoke" d="M747 160v26M734 173h26"/></g>
+        <!-- fotocélula inicio -->
+        <g id="phStart" class="ph">
+          <rect class="post" x="676" y="92" width="6" height="58"/><rect class="head" x="666" y="84" width="26" height="12" rx="3"/>
+          <line class="beam" x1="679" y1="96" x2="679" y2="150"/><text x="679" y="72" text-anchor="middle" class="lbl">S1 · INICIO</text>
+        </g>
+        <!-- fotocélula final -->
+        <g id="phEnd" class="ph">
+          <rect class="post" x="118" y="92" width="6" height="58"/><rect class="head" x="108" y="84" width="26" height="12" rx="3"/>
+          <line class="beam" x1="121" y1="96" x2="121" y2="150"/><text x="121" y="72" text-anchor="middle" class="lbl">S2 · FINAL</text>
+        </g>
+        <g id="parts"></g>
+        <!-- UR3 -->
+        <g id="ur3" class="ur3">
+          <rect x="12" y="30" width="72" height="52" rx="10"/><text x="48" y="53" text-anchor="middle" class="u1">UR3</text><text x="48" y="70" text-anchor="middle" class="u2" id="ur3Txt">en espera</text>
+        </g>
+        <path id="ur3Arrow" class="arrow" d="M100 86 L72 86"/>
+      </svg>
+      <div class="readouts">
+        <div class="ro"><span class="mono k">CINTA</span><b class="big" id="roConv">PARADA</b></div>
+        <div class="ro"><span class="mono k">MOTOR (Q)</span><b class="big mono" id="roMotor">0</b></div>
+        <div class="ro"><span class="mono k">PIEZA LISTA</span><b class="big" id="roReady">NO</b></div>
+        <div class="ro"><span class="mono k">PIEZAS</span><b class="big mono" id="roCount">0</b></div>
+      </div>
+    </section>
+
+    <section class="panel ctl" aria-label="Mando">
+      <div class="panel-bar mono"><span>MANDO</span><span id="barCtl">SCADA ⇄ ORQUESTADOR</span></div>
+      <div class="body">
+        <div class="cta">
+          <button type="button" class="big-btn go" id="btnGo">ARRANCAR CINTA</button>
+          <button type="button" class="big-btn halt" id="btnStop">PARAR CINTA</button>
+        </div>
+        <div class="sig"><span class="mono name">MARCHA</span><span class="mono v" data-val="marcha">0</span>
+          <div class="seg"><button type="button" data-sig="marcha" data-v="1">ON</button><button type="button" data-sig="marcha" data-v="0">OFF</button></div></div>
+        <div class="sig"><span class="mono name">PARO</span><span class="mono v" data-val="paro">0</span>
+          <div class="seg"><button type="button" data-sig="paro" data-v="1" class="danger">ON</button><button type="button" data-sig="paro" data-v="0">OFF</button></div></div>
+        <div class="sig"><span class="mono name">TÉRMICO</span><span class="mono v" data-val="termico">1</span>
+          <div class="seg"><button type="button" data-sig="termico" data-v="1">OK</button><button type="button" data-sig="termico" data-v="0" class="danger">DISPARO</button></div></div>
+        <p class="mono logic">OB1 · Cinta = Marcha ∧ ¬Paro ∧ Térmico ∧ ¬S2 (fotocélula final)</p>
+        <div class="simtools" id="simTools">
+          <span class="mono k">SOLO SIMULACIÓN</span>
+          <button type="button" class="ghost" id="btnSpawn">+ Pieza al inicio</button>
+          <button type="button" class="ghost" id="btnTake">Retirar pieza (hace de UR3)</button>
+        </div>
+        <p class="msg mono" id="msg" role="status"></p>
+      </div>
+    </section>
+
+    <section class="panel sigs" aria-label="Señales">
+      <div class="panel-bar mono"><span>SEÑALES</span><span>variable AWP</span></div>
+      <div class="scroll"><table>
+        <thead><tr><th>Señal</th><th>Tipo</th><th>Variable PLC</th><th>Valor</th></tr></thead>
+        <tbody id="sigRows"></tbody>
+      </table></div>
+    </section>
+
+    <section class="panel log" aria-label="Registro">
+      <div class="panel-bar mono"><span>REGISTRO</span><span>quién mandó qué</span></div>
+      <ol id="events" class="events mono"></ol>
+    </section>
+  </main>
+  <script src="/app.js"></script>
+</body>
+</html>

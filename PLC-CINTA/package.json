@@ -1,0 +1,11 @@
+{
+  "name": "plc-cinta",
+  "version": "0.1.0",
+  "description": "Servicio web de la cinta transportadora (PLC Siemens S7-1200): SCADA + API para el Orquestador. Sin dependencias.",
+  "private": true,
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/index.js",
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=20" }
+}

@@ -1,0 +1,13 @@
+{
+  "_ayuda": "Entradas y salidas que lee este servicio del PLC. id = clave en la API y el id del <span id=\"<id>-value\"> de la página AWP; var = nombre de la variable en TIA Portal; address = dirección real (informativa); kind = DI entrada · DO salida · VAR variable/HMI; writable = se puede escribir desde el SCADA y el Orquestador (la página AWP debe declararla AWP_In_Variable). Añade aquí cualquier señal nueva y aparece sola en el SCADA y en el Orquestador (plc.<id>).",
+  "signals": [
+    { "id": "marcha", "label": "Marcha", "kind": "VAR", "type": "bool", "var": "Marcha", "address": "", "writable": true, "desc": "Botón Marcha del HMI web" },
+    { "id": "paro", "label": "Paro", "kind": "VAR", "type": "bool", "var": "Paro", "address": "", "writable": true, "desc": "Botón Paro del HMI web" },
+    { "id": "termico", "label": "Térmico", "kind": "DI", "type": "bool", "var": "Termico", "address": "", "writable": true, "desc": "Relé térmico del motor (1 = OK)" },
+    { "id": "sensor_start", "label": "Fotocélula inicio (S1)", "kind": "DI", "type": "bool", "var": "SensorInicio", "address": "", "writable": false, "desc": "Pieza entrando en la cinta" },
+    { "id": "sensor_end", "label": "Fotocélula final (S2)", "kind": "DI", "type": "bool", "var": "SensorFin", "address": "", "writable": false, "desc": "Pieza en el punto de recogida del UR3" },
+    { "id": "motor", "label": "Motor de la cinta", "kind": "DO", "type": "bool", "var": "Motor", "address": "", "writable": false, "desc": "Salida del motor (cinta en marcha)" },
+    { "id": "pieza_lista", "label": "Pieza lista", "kind": "DO", "type": "bool", "var": "PiezaLista", "address": "", "writable": false, "desc": "El PLC avisa: pieza parada en S2, el UR3 puede cogerla" },
+    { "id": "count", "label": "Contador de piezas", "kind": "VAR", "type": "int", "var": "Contador", "address": "", "writable": false, "desc": "Piezas que han llegado a S2" }
+  ]
+}
