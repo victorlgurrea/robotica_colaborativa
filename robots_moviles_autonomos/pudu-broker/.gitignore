@@ -1,0 +1,9 @@
+config/passwd
+config/acl
+data/
+build/
+dist/
+build_mosquitto/
+.buildvenv/
+*.spec
+build_adb/

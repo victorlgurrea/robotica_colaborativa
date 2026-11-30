@@ -35,3 +35,10 @@ Desktop.ini
 build/
 dist/
 *.spec
+
+# Dependencias, venvs rotos y listas antiguas
+node_modules/
+.venv_*/
+.buildvenv*/
+*_roto/
+*paquetes_antiguos.txt

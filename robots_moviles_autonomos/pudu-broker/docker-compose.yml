@@ -1,0 +1,14 @@
+# Broker en Docker (Windows, Linux o Mac):  docker compose up -d
+# Modo por defecto: sin usuarios (config/mosquitto.conf). Para usuarios, cambia el fichero montado
+# a config/mosquitto.auth.conf y crea los usuarios con scripts/usuario.sh.
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: pudu-broker
+    restart: unless-stopped
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./config:/mosquitto/config
+      - ./data:/mosquitto/data
+    command: mosquitto -c /mosquitto/config/mosquitto.conf

@@ -1,0 +1,9 @@
+# Copia a config/acl (o deja que scripts/usuario lo rellene). Un bloque por compañero.
+# El robot y el portátil de cada compañero usan el MISMO usuario y solo ven su serialNumber.
+# Formato de topics: {interface}/{version}/{manufacturer}/{serial}/{subtopic}/{tipo}
+#
+# user ana
+# topic readwrite VDA/V2.0.0/T300/001/#
+#
+# user luis
+# topic readwrite VDA/V2.0.0/T300/002/#
