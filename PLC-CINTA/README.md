@@ -35,6 +35,8 @@ Si el servidor web del PLC pide usuario y contraseña, este servicio **todavía 
 
 Una entrada por señal: `id` (clave en la API y `<span id="<id>-value">` en la página AWP), `var` (nombre en TIA), `address` (dirección real, informativa), `kind` (`DI` entrada · `DO` salida · `VAR` variable), `type` (`bool` / `int`) y `writable`. **Añadir una señal aquí la muestra en el SCADA y en el Orquestador (`plc.<id>`)**; después `node tools/gen_awp.js` y recarga la página en el PLC. Las direcciones `%I0.x` / `%Q0.x` están vacías: rellénalas con las reales.
 
+Si tu PLC **no tiene una señal** (p. ej. la fotocélula de inicio), pon `"enabled": false` en su entrada: no se lee, no va a la página AWP, el estado la muestra a `false` y `GET /api/state` lista las ausentes en `absent`.
+
 Lógica de referencia del OB1 (la simulación la cumple):
 
 ```

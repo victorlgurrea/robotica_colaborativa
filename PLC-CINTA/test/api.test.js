@@ -134,3 +134,24 @@ test('modo real: lee y escribe por AWP (PLC simulado con un servidor HTTP)', asy
   assert.strictEqual(s.connected, false); assert.ok(s.error);
   t.close();
 });
+
+test('una señal con enabled:false (PLC sin fotocélula de inicio) no se lee, no va a la página AWP y se avisa en «absent»', async () => {
+  const fs = require('fs'); const os = require('os'); const path = require('path');
+  const { load, absent } = require('../server/signals');
+  const base = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'config', 'signals.json'), 'utf8'));
+  base.signals.find((s) => s.id === 'sensor_start').enabled = false;
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cinta-')), 'signals.json');
+  fs.writeFileSync(f, JSON.stringify(base));
+  assert.ok(!load(f).some((s) => s.id === 'sensor_start'), 'no está en la lista que se lee');
+  assert.deepStrictEqual(absent(f), ['sensor_start']);
+  assert.ok(load().some((s) => s.id === 'sensor_start'), 'por defecto sigue activa');
+  process.env.SIGNALS_FILE = f;
+  try {
+    const t = await boot();
+    const s = (await t.call('GET', '/api/state')).j;
+    assert.deepStrictEqual(s.absent, ['sensor_start']);
+    assert.strictEqual(s.sensor_start, false, 'el estado la muestra apagada, no rompe');
+    assert.ok(!(await t.call('GET', '/api/signals')).j.signals.some((x) => x.id === 'sensor_start'));
+    t.close();
+  } finally { delete process.env.SIGNALS_FILE; }
+});

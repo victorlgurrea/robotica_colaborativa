@@ -14,7 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { createPlant } = require('./plant');
 const { createAwp } = require('./awp');
-const { load: loadSignals } = require('./signals');
+const { load: loadSignals, absent: loadAbsent } = require('./signals');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
@@ -24,6 +24,7 @@ function createApp(cfg = {}) {
   const mode = cfg.mode === 'real' ? 'real' : 'sim';
   const key = cfg.key ?? process.env.ORCHESTRATOR_API_KEY ?? '';
   const signalList = cfg.signals || loadSignals();
+  const absent = cfg.signals ? [] : loadAbsent(); // señales que este PLC no tiene (enabled:false en signals.json)
   const plant = createPlant({ speed: cfg.speed });
   const awp = mode === 'real' ? createAwp({ url: cfg.url, page: cfg.page, signals: signalList }) : null;
   const meta = { connected: mode === 'sim', error: null, last: null };
@@ -35,7 +36,7 @@ function createApp(cfg = {}) {
   const log = (src, msg, level = 'info') => { events.push({ at: Date.now(), src, msg, level }); if (events.length > 200) events.shift(); };
   const signals = () => (mode === 'sim' ? plant.state : real);
   for (const sg of signalList) { if (plant.state[sg.id] === undefined) plant.state[sg.id] = sg.type === 'int' ? 0 : false; if (real[sg.id] === undefined) real[sg.id] = sg.type === 'int' ? 0 : false; }
-  const snapshot = () => ({ mode, connected: meta.connected, error: meta.error, last: meta.last, ...signals(), at: Date.now() });
+  const snapshot = () => ({ mode, connected: meta.connected, error: meta.error, last: meta.last, ...signals(), absent, at: Date.now() });
 
   function push() {
     const body = JSON.stringify(snapshot()); const cmp = body.replace(/"at":\d+/, '');
