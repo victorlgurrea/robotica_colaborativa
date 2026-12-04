@@ -22,4 +22,5 @@ let html = rd('index.html')
 if (!html.includes('CINTA_CONFIG')) { console.error('No encuentro <script src="/app.js"> en public/index.html'); process.exit(1); }
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(file, html);
+fs.copyFileSync(path.join(root, 'awp', 'cinta.html'), path.join(out, 'cinta.html')); // la que lleva las variables AWP: la carpeta se carga entera en TIA
 console.log(`plc-page/scada.html generada (${(html.length / 1024).toFixed(1)} KB) → API ${api}${key ? ' con clave' : ' SIN clave (el servicio devolverá 403)'}`);

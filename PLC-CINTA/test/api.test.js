@@ -196,3 +196,22 @@ test('con el pulsador físico Stop mantenido, Start no arranca (segmentos 5 y 6)
     assert.notStrictEqual(p.state.etapa, 0, 'al soltar Stop, un Start nuevo arranca');
   }
 });
+
+test('npm run clase: la comprobación del PLC explica cada fallo y pasa con una página correcta', async () => {
+  const { check } = require('../tools/clase');
+  const { load } = require('../server/signals');
+  let mode = 'ok'; const val = {};
+  const plc = http.createServer((req, res) => {
+    if (req.method === 'POST') { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { if (mode !== 'solo-lectura') for (const [k, v] of new URLSearchParams(b)) val[k.replace(/"/g, '')] = v; res.end('ok'); }); return; }
+    if (mode === '404') return res.writeHead(404).end();
+    if (mode === 'https') return res.writeHead(307, { location: 'https://plc/' }).end();
+    res.end(load().map((s) => `<span id="${s.id}-value">${mode === 'sin-sustituir' ? `:="${s.var}":` : val[s.var] || '0'}</span>`).join(''));
+  });
+  await new Promise((r) => plc.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${plc.address().port}`;
+  const run = () => check(url, undefined, () => {});
+  assert.strictEqual(await run(), null);
+  for (const [m, re] of [['404', /Application name/], ['https', /HTTPS/], ['sin-sustituir', /WWW/], ['solo-lectura', /no se puede escribir/]]) { mode = m; assert.match(await run(), re); }
+  plc.close(); plc.closeAllConnections?.();
+  assert.match(await run(), /No se llega al PLC/);
+});

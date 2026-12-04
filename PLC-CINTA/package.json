@@ -6,6 +6,7 @@
   "scripts": {
     "prestart": "node tools/build_plc_page.js",
     "start": "node --env-file-if-exists=.env server/index.js",
+    "clase": "node tools/clase.js",
     "test": "node --test \"test/*.test.js\""
   },
   "engines": { "node": ">=20" }
