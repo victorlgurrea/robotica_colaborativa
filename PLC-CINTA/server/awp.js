@@ -24,7 +24,6 @@ function createAwp({ url, page, signals }) {
       if (!r.ok) throw new Error(`PLC GET: HTTP ${r.status}`);
       const tags = parse(await r.text(), signals);
       if (!Object.keys(tags).length) throw new Error('La página no devuelve variables (¿AWP sin sustituir o página equivocada?)');
-      if (tags.motor !== undefined) tags.conveyor = !!tags.motor;
       return tags;
     },
     async write(id, value) {

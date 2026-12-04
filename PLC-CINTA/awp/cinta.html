@@ -1,7 +1,6 @@
 <!DOCTYPE html>
-<!-- AWP_In_Variable Name='"Marcha"' -->
-<!-- AWP_In_Variable Name='"Paro"' -->
-<!-- AWP_In_Variable Name='"Termico"' -->
+<!-- AWP_In_Variable Name='"START_HMI"' -->
+<!-- AWP_In_Variable Name='"STOP_HMI"' -->
 <!-- Generada por tools/gen_awp.js desde config/signals.json: no la edites a mano. -->
 <html lang="es">
 <head>
@@ -20,20 +19,19 @@
 <p>Esta página la lee el servicio PLC-CINTA (SCADA y Orquestador). Cada valor está en un <code>&lt;span id="id-value"&gt;</code> que el PLC sustituye.</p>
 <table>
 <tr><th>Señal</th><th>Tipo</th><th>Variable</th><th>Valor</th></tr>
-<tr><td>Marcha</td><td>VAR</td><td>Marcha</td><td class="v"><span id="marcha-value">:="Marcha":</span></td></tr>
-<tr><td>Paro</td><td>VAR</td><td>Paro</td><td class="v"><span id="paro-value">:="Paro":</span></td></tr>
-<tr><td>Térmico</td><td>DI</td><td>Termico</td><td class="v"><span id="termico-value">:="Termico":</span></td></tr>
-<tr><td>Fotocélula inicio (S1)</td><td>DI</td><td>SensorInicio</td><td class="v"><span id="sensor_start-value">:="SensorInicio":</span></td></tr>
-<tr><td>Fotocélula final (S2)</td><td>DI</td><td>SensorFin</td><td class="v"><span id="sensor_end-value">:="SensorFin":</span></td></tr>
-<tr><td>Motor de la cinta</td><td>DO</td><td>Motor</td><td class="v"><span id="motor-value">:="Motor":</span></td></tr>
-<tr><td>Pieza lista</td><td>DO</td><td>PiezaLista</td><td class="v"><span id="pieza_lista-value">:="PiezaLista":</span></td></tr>
-<tr><td>Contador de piezas</td><td>VAR</td><td>Contador</td><td class="v"><span id="count-value">:="Contador":</span></td></tr>
+<tr><td>Sensor S1</td><td>DI</td><td>S1</td><td class="v"><span id="sensor_start-value">:="S1":</span></td></tr>
+<tr><td>Sensor S2</td><td>DI</td><td>S2</td><td class="v"><span id="sensor_end-value">:="S2":</span></td></tr>
+<tr><td>Pulsador Start</td><td>DI</td><td>Start</td><td class="v"><span id="start-value">:="Start":</span></td></tr>
+<tr><td>Pulsador Stop</td><td>DI</td><td>Stop</td><td class="v"><span id="stop-value">:="Stop":</span></td></tr>
+<tr><td>Motor izquierda</td><td>DO</td><td>MIzq</td><td class="v"><span id="mizq-value">:="MIzq":</span></td></tr>
+<tr><td>Motor derecha</td><td>DO</td><td>MDer</td><td class="v"><span id="mder-value">:="MDer":</span></td></tr>
+<tr><td>Etapa</td><td>VAR</td><td>ETAPA</td><td class="v"><span id="etapa-value">:="ETAPA":</span></td></tr>
+<tr><td>Start desde HMI</td><td>VAR</td><td>START_HMI</td><td class="v"><span id="start_hmi-value">:="START_HMI":</span></td></tr>
+<tr><td>Stop desde HMI</td><td>VAR</td><td>STOP_HMI</td><td class="v"><span id="stop_hmi-value">:="STOP_HMI":</span></td></tr>
 </table>
-<form method="post" style="display:inline"><input type="hidden" name='"Marcha"' value="1"><input type="submit" value="Marcha = 1"></form>
-<form method="post" style="display:inline"><input type="hidden" name='"Marcha"' value="0"><input type="submit" value="Marcha = 0"></form>
-<form method="post" style="display:inline"><input type="hidden" name='"Paro"' value="1"><input type="submit" value="Paro = 1"></form>
-<form method="post" style="display:inline"><input type="hidden" name='"Paro"' value="0"><input type="submit" value="Paro = 0"></form>
-<form method="post" style="display:inline"><input type="hidden" name='"Termico"' value="1"><input type="submit" value="Térmico = 1"></form>
-<form method="post" style="display:inline"><input type="hidden" name='"Termico"' value="0"><input type="submit" value="Térmico = 0"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"START_HMI"' value="1"><input type="submit" value="Start desde HMI = 1"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"START_HMI"' value="0"><input type="submit" value="Start desde HMI = 0"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"STOP_HMI"' value="1"><input type="submit" value="Stop desde HMI = 1"></form>
+<form method="post" style="display:inline"><input type="hidden" name='"STOP_HMI"' value="0"><input type="submit" value="Stop desde HMI = 0"></form>
 </body>
 </html>

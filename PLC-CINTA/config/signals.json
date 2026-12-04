@@ -1,13 +1,14 @@
 {
-  "_ayuda": "Entradas y salidas que lee este servicio del PLC. id = clave en la API y el id del <span id=\"<id>-value\"> de la página AWP; var = nombre de la variable en TIA Portal; address = dirección real (informativa); kind = DI entrada · DO salida · VAR variable/HMI; writable = se puede escribir desde el SCADA y el Orquestador (la página AWP debe declararla AWP_In_Variable). Añade aquí cualquier señal nueva y aparece sola en el SCADA y en el Orquestador (plc.<id>).",
+  "_ayuda": "Variables que este servicio lee del PLC. id = clave en la API y el id del <span id=\"<id>-value\"> de la página AWP; var = nombre EXACTO de la variable en TIA Portal; address = dirección (informativa); kind = DI entrada · DO salida · VAR memoria; writable = se puede escribir desde el SCADA y el Orquestador. marcha, paro, motor, pieza_lista y count NO están aquí: los calcula el servicio (server/derive.js).",
   "signals": [
-    { "id": "marcha", "label": "Marcha", "kind": "VAR", "type": "bool", "var": "Marcha", "address": "", "writable": true, "desc": "Botón Marcha del HMI web" },
-    { "id": "paro", "label": "Paro", "kind": "VAR", "type": "bool", "var": "Paro", "address": "", "writable": true, "desc": "Botón Paro del HMI web" },
-    { "id": "termico", "label": "Térmico", "kind": "DI", "type": "bool", "var": "Termico", "address": "", "writable": true, "desc": "Relé térmico del motor (1 = OK)" },
-    { "id": "sensor_start", "label": "Fotocélula inicio (S1)", "kind": "DI", "type": "bool", "var": "SensorInicio", "address": "", "writable": false, "desc": "Pieza entrando en la cinta; «enabled»: false si el PLC no tiene esta fotocélula (la cinta se maneja entonces con Marcha/Paro)", "enabled": true },
-    { "id": "sensor_end", "label": "Fotocélula final (S2)", "kind": "DI", "type": "bool", "var": "SensorFin", "address": "", "writable": false, "desc": "Pieza en el punto de recogida del UR3" },
-    { "id": "motor", "label": "Motor de la cinta", "kind": "DO", "type": "bool", "var": "Motor", "address": "", "writable": false, "desc": "Salida del motor (cinta en marcha)" },
-    { "id": "pieza_lista", "label": "Pieza lista", "kind": "DO", "type": "bool", "var": "PiezaLista", "address": "", "writable": false, "desc": "El PLC avisa: pieza parada en S2, el UR3 puede cogerla" },
-    { "id": "count", "label": "Contador de piezas", "kind": "VAR", "type": "int", "var": "Contador", "address": "", "writable": false, "desc": "Piezas que han llegado a S2" }
+    {"id":"sensor_start","label":"Sensor S1","kind":"DI","type":"bool","var":"S1","address":"%I0.0","writable":false,"desc":"Extremo de inicio","enabled":true},
+    {"id":"sensor_end","label":"Sensor S2","kind":"DI","type":"bool","var":"S2","address":"%I0.1","writable":false,"desc":"Punto de recogida del UR3"},
+    {"id":"start","label":"Pulsador Start","kind":"DI","type":"bool","var":"Start","address":"%I0.2","writable":false,"desc":"Pulsador físico"},
+    {"id":"stop","label":"Pulsador Stop","kind":"DI","type":"bool","var":"Stop","address":"%I0.3","writable":false,"desc":"Pulsador físico (activo = parar)"},
+    {"id":"mizq","label":"Motor izquierda","kind":"DO","type":"bool","var":"MIzq","address":"%Q0.0","writable":false,"desc":"Sentido S2 → S1 (etapas 2 y 3)"},
+    {"id":"mder","label":"Motor derecha","kind":"DO","type":"bool","var":"MDer","address":"%Q0.1","writable":false,"desc":"Sentido S1 → S2 (etapas 1 y 4)"},
+    {"id":"etapa","label":"Etapa","kind":"VAR","type":"int","var":"ETAPA","address":"%MB200","writable":false,"desc":"0 reposo · 1-2 sale de S1 · 3-4 sale de S2"},
+    {"id":"start_hmi","label":"Start desde HMI","kind":"VAR","type":"bool","var":"START_HMI","address":"%M100.2","writable":true,"desc":"En paralelo con Start, antes del P_TRIG"},
+    {"id":"stop_hmi","label":"Stop desde HMI","kind":"VAR","type":"bool","var":"STOP_HMI","address":"%M100.3","writable":true,"desc":"En paralelo con Stop, antes de su P_TRIG"}
   ]
 }

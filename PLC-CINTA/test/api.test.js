@@ -36,42 +36,49 @@ test('el propio SCADA (mismo origen) entra sin clave; otro origen no', async () 
   t.close();
 });
 
-test('circuito: marcha → pieza llega a la fotocélula → cinta parada y pieza_lista → retirar → sigue', async () => {
-  const t = await boot();
+const until = async (fn) => { for (let i = 0; i < 150 && !fn(); i++) await sleep(30); assert.ok(fn(), 'no se cumple: ' + fn); };
+
+test('pieza en S2: Start → etapa 3 → 4 → 0 en S2 y pieza_lista; al retirarla cuenta 1', async () => {
+  const t = await boot({ pulseMs: 120 });
+  await t.call('POST', '/api/sim/spawn');
   assert.strictEqual((await t.call('POST', '/api/conveyor', { run: true }, { 'x-orchestrator-key': KEY, 'x-source': 'orquestador' })).status, 200);
-  assert.strictEqual((await t.call('POST', '/api/sim/spawn')).status, 200);
-  for (let i = 0; i < 100 && !t.app.snapshot().pieza_lista; i++) await sleep(50);
-  let s = (await t.call('GET', '/api/state')).j;
-  assert.ok(s.pieza_lista && s.sensor_end, 'la fotocélula final detecta la pieza');
-  assert.strictEqual(s.conveyor, false, 'la cinta se para sola');
-  assert.strictEqual(s.marcha, true);
-  assert.strictEqual((await t.call('POST', '/api/sim/take')).status, 200);
-  await sleep(150);
-  s = (await t.call('GET', '/api/state')).j;
-  assert.strictEqual(s.pieza_lista, false); assert.strictEqual(s.count, 1);
-  assert.strictEqual(s.conveyor, true, 'con Marcha activa la cinta sigue sola');
+  await until(() => t.app.snapshot().pieza_lista);
+  let s = t.app.snapshot();
+  assert.deepStrictEqual([s.etapa, s.motor, s.sensor_end, s.start_hmi], [0, false, true, false]);
+  await t.call('POST', '/api/sim/take');
+  s = t.app.snapshot();
+  assert.deepStrictEqual([s.pieza_lista, s.count], [false, 1]);
   const evs = (await t.call('GET', '/api/events')).j.events;
-  assert.ok(evs.some((e) => e.src === 'orquestador' && /Marcha = 1/.test(e.msg)), 'el registro dice quién mandó');
-  const ev = evs.map((e) => e.msg).join('|');
-  assert.match(ev, /pieza lista/); assert.match(ev, /Contador de piezas: 1/);
+  assert.ok(evs.some((e) => e.src === 'orquestador' && e.msg === 'Pulsa Start'));
+  assert.match(evs.map((e) => e.msg).join('|'), /Etapa 0 → 3.*Etapa 3 → 4.*Etapa 4 → 0/);
   t.close();
 });
 
-test('Paro y disparo térmico paran la cinta; validaciones', async () => {
-  const t = await boot();
-  await t.call('POST', '/api/write', { name: 'Marcha', value: 1 });
-  await sleep(120);
-  assert.strictEqual(t.app.snapshot().conveyor, true);
-  await t.call('POST', '/api/write', { name: 'Termico', value: 0 });
-  await sleep(120);
-  assert.strictEqual(t.app.snapshot().conveyor, false);
-  await t.call('POST', '/api/write', { name: 'Termico', value: 1 });
-  await t.call('POST', '/api/write', { name: 'Paro', value: 1 });
-  await sleep(120);
-  assert.strictEqual(t.app.snapshot().conveyor, false);
-  assert.strictEqual((await t.call('POST', '/api/write', { name: 'Motor', value: 1 })).status, 400);
-  assert.strictEqual((await t.call('POST', '/api/write', { name: 'Marcha', value: 'quizas' })).status, 400);
-  assert.strictEqual((await t.call('POST', '/api/sim/take')).status, 409, 'no hay pieza que retirar');
+test('pieza en S1: va a S2, vuelve a S1 y para, sin pieza_lista', async () => {
+  const t = await boot({ pulseMs: 120 });
+  await t.call('POST', '/api/sim/spawn', { at: 's1' });
+  await t.call('POST', '/api/conveyor', { run: true });
+  await until(() => t.app.snapshot().etapa === 2);
+  assert.strictEqual(t.app.snapshot().mizq, true);
+  await until(() => t.app.snapshot().etapa === 0);
+  const s = t.app.snapshot();
+  assert.deepStrictEqual([s.sensor_start, s.pieza_lista, s.motor], [true, false, false]);
+  t.close();
+});
+
+test('Start sin pieza no arranca; Stop lleva a etapa 0; validaciones', async () => {
+  const t = await boot({ pulseMs: 120, speed: 50 });
+  await t.call('POST', '/api/conveyor', { run: true });
+  assert.strictEqual(t.app.snapshot().etapa, 0);
+  await t.call('POST', '/api/sim/spawn', { at: 's1' });
+  await t.call('POST', '/api/conveyor', { run: true });
+  assert.strictEqual(t.app.snapshot().motor, true);
+  assert.strictEqual((await t.call('POST', '/api/sim/spawn')).status, 409, 'no se recoloca en pleno ciclo');
+  await t.call('POST', '/api/conveyor', { run: false });
+  assert.deepStrictEqual([t.app.snapshot().etapa, t.app.snapshot().motor], [0, false]);
+  assert.strictEqual((await t.call('POST', '/api/write', { name: 'mder', value: 1 })).status, 400);
+  assert.strictEqual((await t.call('POST', '/api/write', { name: 'start_hmi', value: 'quizas' })).status, 400);
+  assert.strictEqual((await t.call('POST', '/api/sim/take')).status, 409, 'no hay pieza en S2');
   t.close();
 });
 
@@ -114,24 +121,25 @@ test('las señales (entradas y salidas) salen de config/signals.json y las nueva
 });
 
 test('modo real: lee y escribe por AWP (PLC simulado con un servidor HTTP)', async () => {
-  const plc = { Marcha: '0', Paro: '1', Termico: '1', Motor: '0', SensorInicio: '0', SensorFin: '0', PiezaLista: '0', Contador: '3' };
+  const ids = { sensor_start: 'S1', sensor_end: 'S2', start: 'Start', stop: 'Stop', mizq: 'MIzq', mder: 'MDer', etapa: 'ETAPA', start_hmi: 'START_HMI', stop_hmi: 'STOP_HMI' };
+  const plc = { S1: '0', S2: '1', Start: '0', Stop: '0', MIzq: '0', MDer: '1', ETAPA: '4', START_HMI: '0', STOP_HMI: '0' };
   const posts = [];
   const fake = http.createServer((req, res) => {
-    if (req.method === 'POST') { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { posts.push(b); for (const [k, v] of new URLSearchParams(b)) plc[k.replace(/"/g, '')] = v; res.end('ok'); }); return; }
-    const sp = (id, v) => `<span id="${id}-value">${plc[v]}</span>`;
-    res.end(sp('marcha', 'Marcha') + sp('paro', 'Paro') + sp('termico', 'Termico') + sp('motor', 'Motor') + sp('sensor_start', 'SensorInicio') + sp('sensor_end', 'SensorFin') + sp('pieza_lista', 'PiezaLista') + sp('count', 'Contador'));
+    if (req.method === 'POST') { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { posts.push(decodeURIComponent(b)); res.end('ok'); }); return; }
+    res.end(Object.entries(ids).map(([id, v]) => `<span id="${id}-value">${plc[v]}</span>`).join(''));
   });
   await new Promise((r) => fake.listen(0, '127.0.0.1', r));
-  const t = await boot({ mode: 'real', url: `http://127.0.0.1:${fake.address().port}`, page: '/cinta.html', pollMs: 50 });
-  await sleep(200);
-  let s = (await t.call('GET', '/api/state')).j;
-  assert.strictEqual(s.connected, true); assert.strictEqual(s.count, 3); assert.strictEqual(s.paro, true);
+  const t = await boot({ mode: 'real', url: `http://127.0.0.1:${fake.address().port}`, page: '/cinta.html', pollMs: 50, pulseMs: 80 });
+  await until(() => t.app.snapshot().etapa === 4);
+  assert.deepStrictEqual([t.app.snapshot().marcha, t.app.snapshot().conveyor], [true, true]);
+  Object.assign(plc, { ETAPA: '0', MDer: '0' });
+  await until(() => t.app.snapshot().pieza_lista);
   assert.strictEqual((await t.call('POST', '/api/conveyor', { run: true })).status, 200);
-  assert.ok(posts.some((p) => p.includes('%22Marcha%22=1')) && posts.some((p) => p.includes('%22Paro%22=0')));
+  assert.deepStrictEqual(posts, ['"START_HMI"=1', '"START_HMI"=0']);
   assert.strictEqual((await t.call('POST', '/api/sim/spawn')).status, 409, 'spawn solo existe en simulación');
-  fake.close(); fake.closeAllConnections?.(); await sleep(300);
-  s = (await t.call('GET', '/api/state')).j;
-  assert.strictEqual(s.connected, false); assert.ok(s.error);
+  fake.close(); fake.closeAllConnections?.();
+  await until(() => !t.app.snapshot().connected);
+  assert.ok(t.app.snapshot().error);
   t.close();
 });
 
@@ -154,4 +162,15 @@ test('una señal con enabled:false (PLC sin fotocélula de inicio) no se lee, no
     assert.ok(!(await t.call('GET', '/api/signals')).j.signals.some((x) => x.id === 'sensor_start'));
     t.close();
   } finally { delete process.env.SIGNALS_FILE; }
+});
+
+test('con el pulsador físico Stop mantenido, Start no arranca (segmentos 5 y 6)', () => {
+  const { createPlant } = require('../server/plant');
+  for (const at of ['s1', 's2']) {
+    const p = createPlant(); p.spawn(at);
+    p.write('stop', true); p.step(); p.step(); p.write('start', true); p.step();
+    assert.deepStrictEqual([p.state.etapa, p.state.mder, p.state.mizq], [0, false, false]);
+    p.write('stop', false); p.write('start', false); p.step(); p.write('start', true); p.step();
+    assert.notStrictEqual(p.state.etapa, 0, 'al soltar Stop, un Start nuevo arranca');
+  }
 });

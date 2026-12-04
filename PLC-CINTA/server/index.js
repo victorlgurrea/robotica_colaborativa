@@ -3,9 +3,9 @@
 //   GET  /api/signals             entradas, salidas y variables que se leen del PLC (config/signals.json)
 //   GET  /api/events              últimos eventos (quién mandó qué)
 //   GET  /api/stream              SSE con el estado en vivo (lo usa el SCADA)
-//   POST /api/write   {name, value}   cualquier señal «writable» (marcha, paro, termico…)  1/0
-//   POST /api/conveyor {run}          arranca (Marcha=1, Paro=0) o para (Marcha=0, Paro=1) la cinta
-//   POST /api/sim/spawn | /api/sim/take   solo simulación: pone/retira una pieza
+//   POST /api/write   {name, value}   cualquier señal «writable» (start_hmi, stop_hmi)  1/0
+//   POST /api/conveyor {run}          pulso de Start (true) o de Stop (false), como el pulsador
+//   POST /api/sim/spawn {at?} | /api/sim/take   solo simulación: pone una pieza en «s1» o «s2» (por defecto) / la retira de S2
 // Autenticación: el propio SCADA (mismo origen) entra sin clave; el resto necesita X-Orchestrator-Key = ORCHESTRATOR_API_KEY.
 // Cabecera opcional X-Source («orquestador», «scada»…) para que el registro diga quién mandó.
 const http = require('http');
@@ -14,6 +14,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { createPlant } = require('./plant');
 const { createAwp } = require('./awp');
+const { createDerive } = require('./derive');
 const { load: loadSignals, absent: loadAbsent } = require('./signals');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -30,12 +31,16 @@ function createApp(cfg = {}) {
   const meta = { connected: mode === 'sim', error: null, last: null };
   const events = [];
   const clients = new Set();
-  let real = { marcha: false, paro: false, termico: true, motor: false, conveyor: false, sensor_start: false, sensor_end: false, pieza_lista: false, count: 0, speed: 0 };
+  const real = {};
+  const derive = createDerive();
+  const pulseMs = cfg.pulseMs ?? 600;
   let prevJson = '';
 
   const log = (src, msg, level = 'info') => { events.push({ at: Date.now(), src, msg, level }); if (events.length > 200) events.shift(); };
-  const signals = () => (mode === 'sim' ? plant.state : real);
-  for (const sg of signalList) { if (plant.state[sg.id] === undefined) plant.state[sg.id] = sg.type === 'int' ? 0 : false; if (real[sg.id] === undefined) real[sg.id] = sg.type === 'int' ? 0 : false; }
+  const raw = mode === 'sim' ? plant.state : real;
+  for (const sg of signalList) if (raw[sg.id] === undefined) raw[sg.id] = sg.type === 'int' ? 0 : false;
+  let derived = derive(raw);
+  const signals = () => ({ ...raw, ...derived });
   const snapshot = () => ({ mode, connected: meta.connected, error: meta.error, last: meta.last, ...signals(), absent, at: Date.now() });
 
   function push() {
@@ -46,19 +51,20 @@ function createApp(cfg = {}) {
   // Eventos del PLC (flancos), para que el registro cuente la historia de la pieza.
   let prev = { ...signals() };
   function edges() {
+    derived = derive(raw);
     const s = signals();
-    if (s.sensor_start && !prev.sensor_start) log('PLC', 'Pieza entra en la cinta');
-    if (s.pieza_lista && !prev.pieza_lista) log('PLC', 'Fotocélula final: pieza lista, cinta parada → avisar al UR3', 'ok');
-    if (!s.pieza_lista && prev.pieza_lista) log('PLC', 'Pieza retirada de la fotocélula final');
-    if (!s.termico && prev.termico) log('PLC', 'Disparo térmico: motor bloqueado', 'warn');
-    if (s.termico && !prev.termico) log('PLC', 'Térmico rearmado');
-    if (s.conveyor && !prev.conveyor) log('PLC', 'Cinta en marcha');
-    if (!s.conveyor && prev.conveyor && !s.pieza_lista) log('PLC', 'Cinta parada');
+    if (s.etapa !== prev.etapa) log('PLC', `Etapa ${prev.etapa} → ${s.etapa}`);
+    if (s.mder && !prev.mder) log('PLC', 'Cinta en marcha: S1 → S2 (MDer)');
+    if (s.mizq && !prev.mizq) log('PLC', 'Cinta en marcha: S2 → S1 (MIzq)');
+    if (!s.motor && prev.motor) log('PLC', 'Cinta parada');
+    if (s.pieza_lista && !prev.pieza_lista) log('PLC', 'Ciclo terminado en S2: pieza lista → avisar al UR3', 'ok');
+    if (!s.pieza_lista && prev.pieza_lista) log('PLC', 'Pieza lista desactivada');
+    if (s.stop && !prev.stop) log('PLC', 'Pulsador Stop', 'warn');
     if (s.count !== prev.count) log('PLC', `Contador de piezas: ${s.count}`);
-    prev = { ...s };
+    prev = s;
   }
   async function pollReal() {
-    try { real = { ...real, ...(await awp.read()) }; meta.connected = true; meta.error = null; }
+    try { Object.assign(real, await awp.read()); meta.connected = true; meta.error = null; }
     catch (e) { meta.connected = false; meta.error = e.message; }
     edges(); push();
   }
@@ -66,22 +72,28 @@ function createApp(cfg = {}) {
   if (mode === 'sim') timers.push(setInterval(() => { plant.step(0.05); edges(); push(); }, 50));
   else { pollReal(); timers.push(setInterval(pollReal, cfg.pollMs ?? 500)); }
 
+  const set = async (name, value) => { if (mode === 'sim') plant.write(name, value); else { await awp.write(name, value); real[name] = !!value; } };
+  // Pulso como el de un pulsador: 1, espera y 0 (el PLC detecta el flanco de subida).
+  async function pulse(name) {
+    await set(name, true);
+    try { await new Promise((r) => setTimeout(r, pulseMs)); } finally { await set(name, false); }
+  }
   async function write(name, value, src) {
     name = String(name).toLowerCase();
     if (!signalList.some((x) => x.id === name && x.writable)) throw new Error(`Señal no escribible: ${name}`);
-    if (mode === 'sim') plant.write(name, value); else { await awp.write(name, value); real[name] = !!value; }
+    await set(name, value);
     meta.last = { src, what: `${name} = ${value ? 1 : 0}`, at: Date.now() };
     log(src, `${name[0].toUpperCase() + name.slice(1)} = ${value ? 1 : 0}`);
     push();
   }
 
-  function authorized(req) {
+  function authorized(req, query) {
     const sec = req.headers['sec-fetch-site']; const origin = req.headers.origin;
     let same = sec === 'same-origin';
     if (!same && origin) { try { same = new URL(origin).host === req.headers.host; } catch { same = false; } }
     if (same) return 0;
     if (!key) return 403;
-    const got = Buffer.from(String(req.headers['x-orchestrator-key'] || '')); const want = Buffer.from(key);
+    const got = Buffer.from(String(req.headers['x-orchestrator-key'] || query.get('key') || '')); const want = Buffer.from(key);
     return got.length === want.length && crypto.timingSafeEqual(got, want) ? 0 : 401;
   }
   const readBody = (req) => new Promise((resolve, reject) => {
@@ -92,8 +104,8 @@ function createApp(cfg = {}) {
   const parseBool = (v) => v === true || v === 1 || v === '1' || v === 'true';
   const isBool = (v) => [true, false, 1, 0, '1', '0', 'true', 'false'].includes(v);
 
-  async function api(req, res, url) {
-    const denied = authorized(req);
+  async function api(req, res, url, query) {
+    const denied = authorized(req, query);
     if (denied) return json(res, denied, { ok: false, error: denied === 403 ? 'API desactivada: define ORCHESTRATOR_API_KEY' : 'Clave incorrecta' });
     const src = String(req.headers['x-source'] || (req.headers['sec-fetch-site'] === 'same-origin' ? 'scada' : 'api')).replace(/[^\w .-]/g, '').slice(0, 24) || 'api';
     if (req.method === 'GET') {
@@ -118,12 +130,17 @@ function createApp(cfg = {}) {
       if (url === '/api/conveyor') {
         if (!isBool(m.run)) return json(res, 400, { ok: false, error: 'run debe ser true o false' });
         const run = parseBool(m.run);
-        await write('marcha', run, src); await write('paro', !run, src); return json(res, 200, { ok: true, state: snapshot() });
+        const what = run ? 'Start' : 'Stop';
+        await pulse(run ? 'start_hmi' : 'stop_hmi');
+        meta.last = { src, what, at: Date.now() }; log(src, `Pulsa ${what}`); push();
+        return json(res, 200, { ok: true, state: snapshot() });
       }
       if (url === '/api/sim/spawn' || url === '/api/sim/take') {
         if (mode !== 'sim') return json(res, 409, { ok: false, error: 'Solo existe en simulación: con el PLC real la pieza la pone el operario' });
-        if (url.endsWith('spawn')) { plant.spawn(); log(src, 'Pieza colocada al inicio de la cinta'); } else { plant.take(); log(src, 'Pieza retirada de la fotocélula final'); }
-        meta.last = { src, what: url.endsWith('spawn') ? 'pieza nueva' : 'pieza retirada', at: Date.now() };
+        const spawn = url.endsWith('spawn'); const at = m.at === 's1' ? 's1' : 's2';
+        if (spawn) { plant.spawn(at); log(src, `Pieza colocada en ${at.toUpperCase()}`); } else { plant.take(); log(src, 'Pieza retirada de S2'); }
+        meta.last = { src, what: spawn ? 'pieza nueva' : 'pieza retirada', at: Date.now() };
+        edges();
         push(); return json(res, 200, { ok: true, state: snapshot() });
       }
       return json(res, 404, { ok: false, error: 'Ruta desconocida' });
@@ -140,9 +157,14 @@ function createApp(cfg = {}) {
   }
 
   const server = http.createServer((req, res) => {
-    const url = (req.url || '/').split('?')[0];
+    const [url, qs = ''] = (req.url || '/').split('?');
+    // CORS: la página del SCADA puede estar alojada en el servidor web del PLC (otro origen); la clave sigue siendo obligatoria.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Headers', 'content-type, x-orchestrator-key, x-source');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
     if (url === '/health') return json(res, 200, { ok: true, mode });
-    if (url.startsWith('/api/')) return api(req, res, url).catch((e) => json(res, 500, { ok: false, error: String(e.message || e) }));
+    if (url.startsWith('/api/')) return api(req, res, url, new URLSearchParams(qs)).catch((e) => json(res, 500, { ok: false, error: String(e.message || e) }));
     return serveStatic(req, res, url);
   });
   const close = () => { timers.forEach(clearInterval); for (const c of clients) c.end(); server.close(); server.closeAllConnections?.(); };

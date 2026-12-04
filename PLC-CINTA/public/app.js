@@ -5,6 +5,11 @@
   const NS = 'http://www.w3.org/2000/svg';
   const X0 = 70, X1 = 740; // posición de la cinta (0 → 1) en el SVG
   let S = null; let signals = [];
+  // Si la página se sirve desde otro sitio (p. ej. el servidor web del PLC), tools/build_plc_page.js fija la dirección y la clave.
+  const CFG = window.CINTA_CONFIG || {};
+  const BASE = String(CFG.api || '').replace(/\/$/, '');
+  const KEY = CFG.key || '';
+  const apiFetch = (route, opt = {}) => fetch(BASE + route, { ...opt, headers: { ...(opt.headers || {}), ...(KEY ? { 'x-orchestrator-key': KEY } : {}) } });
 
   const setText = (id, t) => { const e = $(id); if (e && e.textContent !== t) e.textContent = t; };
   const hhmmss = (t) => new Date(t).toLocaleTimeString('es-ES', { hour12: false });
@@ -12,7 +17,7 @@
 
   async function call(route, body) {
     try {
-      const r = await fetch(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+      const r = await apiFetch(route, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
       const j = await r.json().catch(() => ({}));
       $('msg').textContent = r.ok ? '' : (j.error || `Error ${r.status}`);
     } catch { $('msg').textContent = 'Sin respuesta del servicio de la cinta'; }
@@ -46,7 +51,7 @@
   // ---- línea de la cinta ----
   const partEls = [];
   function paintParts() {
-    const list = Array.isArray(S.parts) && S.mode === 'sim' ? S.parts : [...(S.sensor_start ? [0.06] : []), ...(S.sensor_end ? [0.9] : [])];
+    const list = Array.isArray(S.parts) && S.mode === 'sim' ? S.parts : [...(S.sensor_start ? [0.08] : []), ...(S.sensor_end ? [0.9] : [])];
     const g = $('parts');
     while (partEls.length < list.length) {
       const el = document.createElementNS(NS, 'g'); el.setAttribute('class', 'part');
@@ -59,19 +64,34 @@
     });
   }
 
+  // GRAFCET: etapa activa y transiciones que se están esperando (en verde si sus sensores ya se cumplen).
+  function paintGrafcet() {
+    const e = Number(S.etapa) || 0; const s1 = !!S.sensor_start; const s2 = !!S.sensor_end; const go = !!(S.start || S.start_hmi);
+    const cond = { '0-1': go && s1 && !s2, '0-3': go && s2 && !s1, '1-2': s2 && !s1, '2-0': s1, '3-4': s1 && !s2, '4-0': s2 };
+    for (const g of document.querySelectorAll('#grafcet .gs')) g.classList.toggle('on', S.connected && Number(g.dataset.step) === e);
+    for (const g of document.querySelectorAll('#grafcet .gt')) {
+      const next = S.connected && Number(g.dataset.tr.split('-')[0]) === e;
+      g.classList.toggle('next', next); g.classList.toggle('true', next && cond[g.dataset.tr]);
+    }
+    setText('barStep', S.connected ? 'ETAPA ' + e : 'SIN CONEXIÓN');
+  }
+
   function paint() {
     if (!S) return;
     $('scada').classList.toggle('run', !!S.conveyor);
+    $('scada').classList.toggle('rev', !!S.mizq);
     const chip = $('chipMode'); chip.textContent = S.mode === 'sim' ? 'SIMULACIÓN' : 'PLC REAL'; chip.className = 'chip ' + S.mode;
     const ok = S.connected;
     $('ledConn').className = 'led ' + (ok ? 'ok' : 'bad'); setText('txtConn', ok ? (S.mode === 'sim' ? 'cinta virtual' : 'PLC conectado') : (S.error || 'sin conexión con el PLC'));
     $('chipLast').textContent = S.last ? `última orden: ${S.last.src} · ${S.last.what} · ${ago(S.last.at)}` : 'sin órdenes';
 
-    const fault = !S.termico;
-    const state = !ok ? 'SIN CONEXIÓN' : fault ? 'DISPARO TÉRMICO' : S.pieza_lista ? 'PIEZA LISTA · CINTA PARADA' : S.conveyor ? 'CINTA EN MARCHA' : 'CINTA PARADA';
+    const fault = !!S.paro;
+    const state = !ok ? 'SIN CONEXIÓN' : fault ? 'STOP PULSADO' : S.pieza_lista ? 'PIEZA LISTA · CINTA PARADA' : S.conveyor ? 'CINTA EN MARCHA' : 'CINTA PARADA';
     setText('barState', state);
     setText('roConv', S.conveyor ? 'EN MARCHA' : 'PARADA'); $('roConv').className = 'big ' + (fault ? 'bad' : S.conveyor ? 'on' : '');
-    setText('roMotor', S.motor ? '1' : '0'); $('roMotor').className = 'big mono ' + (S.motor ? 'on' : '');
+    setText('roStage', String(S.etapa ?? 0)); $('roStage').className = 'big mono cy';
+    setText('roMotor', S.mder ? '← MDer' : S.mizq ? 'MIzq →' : '—'); $('roMotor').className = 'big mono ' + (S.motor ? 'on' : '');
+    paintGrafcet();
     setText('roReady', S.pieza_lista ? 'SÍ → UR3' : 'NO'); $('roReady').className = 'big ' + (S.pieza_lista ? 'on' : '');
     setText('roCount', String(S.count ?? 0)); $('roCount').className = 'big mono cy';
 
@@ -82,10 +102,6 @@
     $('ur3Arrow').style.stroke = S.pieza_lista ? 'var(--green)' : '';
     paintParts();
 
-    for (const b of document.querySelectorAll('[data-sig]')) {
-      const live = String(Number(!!S[b.dataset.sig])) === b.dataset.v; b.classList.toggle('live', live); b.setAttribute('aria-pressed', live);
-    }
-    for (const v of document.querySelectorAll('[data-val]')) { const on = !!S[v.dataset.val]; v.textContent = on ? '1' : '0'; v.classList.toggle('on', on); }
     $('simTools').hidden = S.mode !== 'sim';
     if (signals.length) paintTable();
   }
@@ -94,7 +110,7 @@
   let lastEv = '';
   async function loadEvents() {
     try {
-      const j = await (await fetch('/api/events')).json();
+      const j = await (await apiFetch('/api/events')).json();
       const key = j.events.length + ':' + (j.events.at(-1)?.at || 0); if (key === lastEv) return; lastEv = key;
       const ol = $('events'); ol.textContent = '';
       for (const e of j.events.slice(-60).reverse()) {
@@ -109,20 +125,20 @@
 
   // ---- conexión en vivo ----
   function connect() {
-    const es = new EventSource('/api/stream');
+    const es = new EventSource(BASE + '/api/stream' + (KEY ? '?key=' + encodeURIComponent(KEY) : ''));
     es.onmessage = (m) => { S = JSON.parse(m.data); paint(); };
     es.onerror = () => { es.close(); S = S ? { ...S, connected: false, error: 'sin respuesta del servicio de la cinta' } : null; if (S) paint(); setTimeout(connect, 2000); };
   }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.sig) return call('/api/write', { name: b.dataset.sig, value: Number(b.dataset.v) });
     if (b.id === 'btnGo') return call('/api/conveyor', { run: true });
     if (b.id === 'btnStop') return call('/api/conveyor', { run: false });
-    if (b.id === 'btnSpawn') return call('/api/sim/spawn');
+    if (b.id === 'btnSpawn1') return call('/api/sim/spawn', { at: 's1' });
+    if (b.id === 'btnSpawn2') return call('/api/sim/spawn', { at: 's2' });
     if (b.id === 'btnTake') return call('/api/sim/take');
   });
 
-  fetch('/api/signals').then((r) => r.json()).then((j) => { signals = j.signals || []; buildTable(); if (S) paint(); }).catch(() => {});
+  apiFetch('/api/signals').then((r) => r.json()).then((j) => { signals = j.signals || []; buildTable(); if (S) paint(); }).catch(() => {});
   connect(); loadEvents(); setInterval(loadEvents, 1500); setInterval(() => { if (S) paint(); }, 5000);
 })();

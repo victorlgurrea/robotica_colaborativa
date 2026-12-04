@@ -25,7 +25,7 @@
 
   <main class="wrap" id="scada">
     <section class="panel line" aria-label="Línea de la cinta">
-      <div class="panel-bar mono"><span>LÍNEA · FOTOCÉLULA → UR3</span><span id="barState">—</span></div>
+      <div class="panel-bar mono"><span>LÍNEA · IDA Y VUELTA → UR3</span><span id="barState">—</span></div>
       <svg id="belt" viewBox="0 0 800 250" role="img" aria-label="Cinta transportadora con fotocélulas">
         <defs>
           <linearGradient id="gBelt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16202e"/><stop offset="1" stop-color="#0c1118"/></linearGradient>
@@ -41,12 +41,12 @@
         <!-- fotocélula inicio -->
         <g id="phStart" class="ph">
           <rect class="post" x="676" y="92" width="6" height="58"/><rect class="head" x="666" y="84" width="26" height="12" rx="3"/>
-          <line class="beam" x1="679" y1="96" x2="679" y2="150"/><text x="679" y="72" text-anchor="middle" class="lbl">S1 · INICIO</text>
+          <line class="beam" x1="679" y1="96" x2="679" y2="150"/><text x="679" y="72" text-anchor="middle" class="lbl">S1</text>
         </g>
         <!-- fotocélula final -->
         <g id="phEnd" class="ph">
           <rect class="post" x="118" y="92" width="6" height="58"/><rect class="head" x="108" y="84" width="26" height="12" rx="3"/>
-          <line class="beam" x1="121" y1="96" x2="121" y2="150"/><text x="121" y="72" text-anchor="middle" class="lbl">S2 · FINAL</text>
+          <line class="beam" x1="121" y1="96" x2="121" y2="150"/><text x="121" y="72" text-anchor="middle" class="lbl">S2 · UR3</text>
         </g>
         <g id="parts"></g>
         <!-- UR3 -->
@@ -57,7 +57,8 @@
       </svg>
       <div class="readouts">
         <div class="ro"><span class="mono k">CINTA</span><b class="big" id="roConv">PARADA</b></div>
-        <div class="ro"><span class="mono k">MOTOR (Q)</span><b class="big mono" id="roMotor">0</b></div>
+        <div class="ro"><span class="mono k">ETAPA</span><b class="big mono" id="roStage">0</b></div>
+        <div class="ro"><span class="mono k">SENTIDO</span><b class="big mono" id="roMotor">—</b></div>
         <div class="ro"><span class="mono k">PIEZA LISTA</span><b class="big" id="roReady">NO</b></div>
         <div class="ro"><span class="mono k">PIEZAS</span><b class="big mono" id="roCount">0</b></div>
       </div>
@@ -67,23 +68,31 @@
       <div class="panel-bar mono"><span>MANDO</span><span id="barCtl">SCADA ⇄ ORQUESTADOR</span></div>
       <div class="body">
         <div class="cta">
-          <button type="button" class="big-btn go" id="btnGo">ARRANCAR CINTA</button>
-          <button type="button" class="big-btn halt" id="btnStop">PARAR CINTA</button>
+          <button type="button" class="big-btn go" id="btnGo">START</button>
+          <button type="button" class="big-btn halt" id="btnStop">STOP</button>
         </div>
-        <div class="sig"><span class="mono name">MARCHA</span><span class="mono v" data-val="marcha">0</span>
-          <div class="seg"><button type="button" data-sig="marcha" data-v="1">ON</button><button type="button" data-sig="marcha" data-v="0">OFF</button></div></div>
-        <div class="sig"><span class="mono name">PARO</span><span class="mono v" data-val="paro">0</span>
-          <div class="seg"><button type="button" data-sig="paro" data-v="1" class="danger">ON</button><button type="button" data-sig="paro" data-v="0">OFF</button></div></div>
-        <div class="sig"><span class="mono name">TÉRMICO</span><span class="mono v" data-val="termico">1</span>
-          <div class="seg"><button type="button" data-sig="termico" data-v="1">OK</button><button type="button" data-sig="termico" data-v="0" class="danger">DISPARO</button></div></div>
-        <p class="mono logic">OB1 · Cinta = Marcha ∧ ¬Paro ∧ Térmico ∧ ¬S2 (fotocélula final)</p>
         <div class="simtools" id="simTools">
           <span class="mono k">SOLO SIMULACIÓN</span>
-          <button type="button" class="ghost" id="btnSpawn">+ Pieza al inicio</button>
+          <button type="button" class="ghost" id="btnSpawn1">+ Pieza en S1</button>
+          <button type="button" class="ghost" id="btnSpawn2">+ Pieza en S2</button>
           <button type="button" class="ghost" id="btnTake">Retirar pieza (hace de UR3)</button>
         </div>
         <p class="msg mono" id="msg" role="status"></p>
       </div>
+    </section>
+
+    <section class="panel graf" aria-label="GRAFCET">
+      <div class="panel-bar mono"><span>GRAFCET · FC1</span><span id="barStep">ETAPA 0</span></div>
+      <svg id="grafcet" viewBox="0 0 420 330" role="img" aria-label="GRAFCET de la cinta con la etapa activa">
+        <path class="ln" d="M180 42V54M90 54H270M90 54V234M270 54V234M90 234V292M270 234V292M90 292H270M180 292V312H24V4H180V10"/>
+        <g class="gs" data-step="0"><rect class="init" x="159" y="6" width="42" height="40"/><rect class="box" x="163" y="10" width="34" height="32"/><text class="n" x="180" y="31">0</text></g>
+        <g class="gt" data-tr="0-1"><path class="bar" d="M76 72h28"/><text x="110" y="76">Start·S1·/S2</text></g><g class="gt" data-tr="0-3"><path class="bar" d="M256 72h28"/><text x="290" y="76">Start·S2·/S1</text></g>
+        <g class="gs" data-step="1"><rect class="box" x="73" y="94" width="34" height="32"/><text class="n" x="90" y="115">1</text><path class="ln" d="M107 110h10"/><rect class="act" x="117" y="98" width="62" height="24"/><text class="a" x="148" y="114">MDer</text></g><g class="gs" data-step="3"><rect class="box" x="253" y="94" width="34" height="32"/><text class="n" x="270" y="115">3</text><path class="ln" d="M287 110h10"/><rect class="act" x="297" y="98" width="62" height="24"/><text class="a" x="328" y="114">MIzq</text></g>
+        <g class="gt" data-tr="1-2"><path class="bar" d="M76 152h28"/><text x="110" y="156">S2·/S1</text></g><g class="gt" data-tr="3-4"><path class="bar" d="M256 152h28"/><text x="290" y="156">S1·/S2</text></g>
+        <g class="gs" data-step="2"><rect class="box" x="73" y="176" width="34" height="32"/><text class="n" x="90" y="197">2</text><path class="ln" d="M107 192h10"/><rect class="act" x="117" y="180" width="62" height="24"/><text class="a" x="148" y="196">MIzq</text></g><g class="gs" data-step="4"><rect class="box" x="253" y="176" width="34" height="32"/><text class="n" x="270" y="197">4</text><path class="ln" d="M287 192h10"/><rect class="act" x="297" y="180" width="62" height="24"/><text class="a" x="328" y="196">MDer</text></g>
+        <g class="gt" data-tr="2-0"><path class="bar" d="M76 252h28"/><text x="110" y="256">S1</text></g><g class="gt" data-tr="4-0"><path class="bar" d="M256 252h28"/><text x="290" y="256">S2</text></g>
+        <text class="note" x="210" y="326">Stop → etapa 0 desde cualquier etapa</text>
+      </svg>
     </section>
 
     <section class="panel sigs" aria-label="Señales">
