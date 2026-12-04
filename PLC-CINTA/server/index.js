@@ -5,6 +5,7 @@
 //   GET  /api/stream              SSE con el estado en vivo (lo usa el SCADA)
 //   POST /api/write   {name, value}   cualquier señal «writable» (start_hmi, stop_hmi)  1/0
 //   POST /api/conveyor {run}          pulso de Start (true) o de Stop (false), como el pulsador
+//   POST /api/ur3/take                pieza parada en S2 → avisa al UR3 sim de que está en posición (UR3_URL, ver server/ur3.js)
 //   POST /api/sim/spawn {at?} | /api/sim/take   solo simulación: pone una pieza en «s1» o «s2» (por defecto) / la retira de S2
 // Autenticación: el propio SCADA (mismo origen) entra sin clave; el resto necesita X-Orchestrator-Key = ORCHESTRATOR_API_KEY.
 // Cabecera opcional X-Source («orquestador», «scada»…) para que el registro diga quién mandó.
@@ -15,6 +16,7 @@ const crypto = require('crypto');
 const { createPlant } = require('./plant');
 const { createAwp } = require('./awp');
 const { createDerive } = require('./derive');
+const { createUr3 } = require('./ur3');
 const { load: loadSignals, absent: loadAbsent } = require('./signals');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
@@ -34,6 +36,8 @@ function createApp(cfg = {}) {
   const real = {};
   const derive = createDerive();
   const pulseMs = cfg.pulseMs ?? 600;
+  const notifyUr3 = createUr3({ url: cfg.ur3Url ?? process.env.UR3_URL ?? 'http://localhost:3137', key });
+  let taking = false;
   let prevJson = '';
 
   const log = (src, msg, level = 'info') => { events.push({ at: Date.now(), src, msg, level }); if (events.length > 200) events.shift(); };
@@ -134,6 +138,22 @@ function createApp(cfg = {}) {
         await pulse(run ? 'start_hmi' : 'stop_hmi');
         meta.last = { src, what, at: Date.now() }; log(src, `Pulsa ${what}`); push();
         return json(res, 200, { ok: true, state: snapshot() });
+      }
+      if (url === '/api/ur3/take') {
+        const s = signals();
+        if (!s.sensor_end || s.etapa !== 0 || s.motor) return json(res, 409, { ok: false, error: 'No hay ninguna pieza parada en S2' });
+        if (taking) return json(res, 409, { ok: false, error: 'Ya se está avisando al UR3' });
+        taking = true;
+        try {
+          await notifyUr3({ count: s.count, mode });
+          log(src, 'Aviso al UR3: pieza en posición', 'ok');
+          meta.last = { src, what: 'aviso UR3', at: Date.now() };
+          if (mode === 'sim') { plant.take(); edges(); } // en la cinta real la pieza desaparece cuando S2 deja de verla
+          push(); return json(res, 200, { ok: true, state: snapshot() });
+        } catch (e) {
+          log(src, e.message, 'warn');
+          return json(res, 409, { ok: false, error: e.message });
+        } finally { taking = false; }
       }
       if (url === '/api/sim/spawn' || url === '/api/sim/take') {
         if (mode !== 'sim') return json(res, 409, { ok: false, error: 'Solo existe en simulación: con el PLC real la pieza la pone el operario' });

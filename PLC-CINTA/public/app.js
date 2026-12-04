@@ -102,6 +102,7 @@
     $('ur3Arrow').style.stroke = S.pieza_lista ? 'var(--green)' : '';
     paintParts();
 
+    $('btnUr3').disabled = !(S.connected && S.sensor_end && S.etapa === 0);
     $('simTools').hidden = S.mode !== 'sim';
     if (signals.length) paintTable();
   }
@@ -136,7 +137,7 @@
     if (b.id === 'btnStop') return call('/api/conveyor', { run: false });
     if (b.id === 'btnSpawn1') return call('/api/sim/spawn', { at: 's1' });
     if (b.id === 'btnSpawn2') return call('/api/sim/spawn', { at: 's2' });
-    if (b.id === 'btnTake') return call('/api/sim/take');
+    if (b.id === 'btnUr3') return call('/api/ur3/take');
   });
 
   apiFetch('/api/signals').then((r) => r.json()).then((j) => { signals = j.signals || []; buildTable(); if (S) paint(); }).catch(() => {});

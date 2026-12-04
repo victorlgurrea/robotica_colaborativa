@@ -82,6 +82,28 @@ test('Start sin pieza no arranca; Stop lleva a etapa 0; validaciones', async () 
   t.close();
 });
 
+test('Retirar pieza · UR3: exige pieza en S2 y avisa al UR3 sim; si no lo recibe, la pieza se queda', async () => {
+  let status = 404; const got = [];
+  const ur3 = http.createServer((req, res) => {
+    let b = ''; req.on('data', (d) => (b += d));
+    req.on('end', () => { got.push({ url: req.url, key: req.headers['x-orchestrator-key'], body: JSON.parse(b) }); res.writeHead(status).end('{}'); });
+  });
+  await new Promise((r) => ur3.listen(0, '127.0.0.1', r));
+  const t = await boot({ ur3Url: `http://127.0.0.1:${ur3.address().port}` });
+  assert.strictEqual((await t.call('POST', '/api/ur3/take')).status, 409, 'sin pieza en S2 no se avisa');
+  assert.strictEqual(got.length, 0);
+  await t.call('POST', '/api/sim/spawn'); await sleep(120);
+  const no = await t.call('POST', '/api/ur3/take');
+  assert.match(no.j.error, /todavía no recibe/);
+  assert.strictEqual(t.app.snapshot().sensor_end, true);
+  status = 200;
+  assert.strictEqual((await t.call('POST', '/api/ur3/take')).status, 200);
+  assert.strictEqual(t.app.snapshot().sensor_end, false);
+  const a = got.at(-1);
+  assert.deepStrictEqual([a.url, a.key, a.body.pieza_en_posicion, a.body.sensor, a.body.mode], ['/api/orq/pieza', KEY, true, 'S2', 'sim']);
+  t.close(); ur3.close(); ur3.closeAllConnections?.();
+});
+
 test('SCADA: se sirve la página y no se sale de public/', async () => {
   const t = await boot();
   const r = await fetch(t.base + '/'); assert.strictEqual(r.status, 200);

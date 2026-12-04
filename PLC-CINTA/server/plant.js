@@ -7,7 +7,7 @@ const START = 0.08; // posición de S1 (0 = un extremo, 1 = el otro)
 const END = 0.9; // posición de S2
 
 function createPlant(opts = {}) {
-  const s = { sensor_start: false, sensor_end: false, start: false, stop: false, mizq: false, mder: false, etapa: 0, start_hmi: false, stop_hmi: false, speed: opts.speed ?? 50, parts: [] };
+  const s = { sensor_start: false, sensor_end: false, start: false, stop: false, mizq: false, mder: false, etapa: 0, start_hmi: false, stop_hmi: false, speed: opts.speed ?? 12 /* % de cinta por segundo: unos 7 s de S1 a S2 */, parts: [] };
   let flank = false; // %M100.0
   let stopFlank = false; // %M100.5
   const sense = () => { s.sensor_start = s.parts.some((p) => p <= START); s.sensor_end = s.parts.some((p) => p >= END); };

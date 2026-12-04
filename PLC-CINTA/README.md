@@ -23,13 +23,25 @@ copy .env.example .env
 
 Sin dependencias: solo Node 20+. Por defecto escucha solo en este PC (`HOST=127.0.0.1`).
 
-### Modo real (PLC)
+### En clase, con el PLC
 
-1. `node tools/gen_awp.js` genera `awp/cinta.html` desde `config/signals.json`.
-2. En TIA Portal, carga esa página en el servidor web del PLC (página de usuario con comandos AWP) y asigna cada variable (`S1`, `S2`, `Start`, `Stop`, `MIzq`, `MDer`, `ETAPA`, `START_HMI`, `STOP_HMI`) a su dirección real.
-3. `.env`: `PLC_MODE=real`, `PLC_URL=http://<ip del PLC>`, `PLC_PAGE=/cinta.html`.
+La botonera física la atiende el PLC; el ordenador manda por `START_HMI` / `STOP_HMI`. Los dos funcionan a la vez.
 
-Si el servidor web del PLC pide usuario y contraseña, este servicio **todavía no inicia sesión**: habilita el acceso anónimo a esa página.
+**En TIA Portal (una vez):**
+
+1. `node tools/gen_awp.js` genera `awp/cinta.html`; cópiala a una carpeta vacía.
+2. Propiedades de la CPU → **Servidor web**: actívalo y desmarca «solo HTTPS» (el servicio no acepta el certificado del PLC).
+3. Servidor web → **Páginas definidas por el usuario**: esa carpeta, página inicial `cinta.html`, nombre de aplicación `cinta`, y «Generar bloques».
+4. Llama a la instrucción **WWW** en el OB1 con el número del DB de control generado (por defecto 333).
+5. Da al usuario «Todos» (acceso sin contraseña) permiso para leer y escribir las páginas de usuario: el servicio no inicia sesión.
+6. Compila y carga en el PLC el hardware y el software.
+
+**En el ordenador:**
+
+1. Cable de red al PLC, con el PC en su misma subred.
+2. Abre `http://<IP del PLC>/awp/cinta/cinta.html`: deben verse 0 y 1, no `:="S1":`.
+3. En `.env` (conserva la clave que ya tenga) pon `PLC_MODE=real`, `PLC_URL=http://<IP del PLC>` y `PLC_PAGE=/awp/cinta/cinta.html`.
+4. `npm start` y entra en http://localhost:3400. Arriba debe poner **PLC REAL · PLC conectado**.
 
 ### SCADA dentro del servidor web del PLC
 
@@ -39,7 +51,7 @@ Si el servidor web del PLC pide usuario y contraseña, este servicio **todavía 
 node tools/build_plc_page.js --api http://<IP de este PC>:3400      # usa ORCHESTRATOR_API_KEY de .env (o --key)
 ```
 
-Sale `plc-page/scada.html` (CSS y JS dentro). Cárgala en TIA como página de usuario (carpeta de páginas HTML del servidor web) y márcala como página de inicio. El servicio debe estar arrancado y accesible desde el navegador (`HOST=0.0.0.0` si no es el mismo PC) y admite CORS con clave. La clave queda escrita en la página: úsalo solo en la red de planta.
+Sale `plc-page/scada.html` (CSS y JS dentro). `npm start` la regenera cada vez con la última dirección usada, para que sea igual que la de http://localhost:3400; si cambia, vuelve a cargarla en TIA. Cárgala en TIA como página de usuario (carpeta de páginas HTML del servidor web) y márcala como página de inicio. El servicio debe estar arrancado y accesible desde el navegador (`HOST=0.0.0.0` si no es el mismo PC) y admite CORS con clave. La clave queda escrita en la página: úsalo solo en la red de planta.
 
 ## Programa del PLC (FC1 «Funcionamiento CINTA») — provisional
 
@@ -83,8 +95,22 @@ Cabecera `X-Orchestrator-Key: <ORCHESTRATOR_API_KEY>` (la misma que el resto de 
 | `GET /api/stream` | Estado en vivo (Server-Sent Events) |
 | `POST /api/write {name, value}` | Escribe una señal `writable` (1/0) |
 | `POST /api/conveyor {run}` | `true` → pulso de Start · `false` → pulso de Stop |
+| `POST /api/ur3/take` | Con una pieza parada en S2, avisa al UR3 sim de que está en posición (ver «Aviso al UR3 sim») |
 | `POST /api/sim/spawn {at}` · `/api/sim/take` | Solo simulación: pone una pieza en `s1` o `s2` (por defecto) / la retira de S2 |
 | `GET /health` | Sin clave: `{ok, mode}` |
+
+## Aviso al UR3 sim
+
+El botón **Retirar pieza · UR3** no mueve el robot: solo avisa. Lo que el UR3 sim tiene que implementar:
+
+```
+POST {UR3_URL}/api/orq/pieza          (UR3_URL por defecto http://localhost:3137)
+X-Orchestrator-Key: <ORCHESTRATOR_API_KEY>
+X-Source: cinta
+{ "pieza_en_posicion": true, "sensor": "S2", "count": 0, "mode": "sim" | "real", "at": 1700000000000 }
+```
+
+Una respuesta 2xx significa «recibido» (en simulación la cinta quita entonces la pieza). Para rechazarlo: código de error y `{"error": "motivo"}`, que se muestra en el SCADA. El UR3 sim es quien decide qué programa ejecutar y quien comprueba que puede mover el brazo. También puede consultar `GET /api/state` (`sensor_end`, `etapa`, `pieza_lista`).
 
 ## Con el Orquestador
 
